@@ -1,0 +1,1985 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>BloxWorld - Classic 3D Sandbox & Obby</title>
+    <!-- Tailwind CSS -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <!-- Three.js CDN -->
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+    <!-- Google Fonts: Source Sans 3 (Classic Roblox UI font) -->
+    <link href="https://fonts.googleapis.com/css2?family=Source+Sans+3:wght@400;600;700;900&display=swap" rel="stylesheet">
+    <style>
+        * {
+            box-sizing: border-box;
+            user-select: none;
+            -webkit-user-select: none;
+            font-family: 'Source Sans 3', sans-serif;
+        }
+        body, html {
+            margin: 0;
+            padding: 0;
+            width: 100%;
+            height: 100%;
+            overflow: hidden;
+            background-color: #7ec0ee;
+        }
+        #game-canvas {
+            display: block;
+            width: 100vw;
+            height: 100vh;
+            cursor: default;
+        }
+        /* Classic Roblox Topbar Translucent Dark Style */
+        .rbx-panel {
+            background: rgba(25, 27, 29, 0.82);
+            backdrop-filter: blur(6px);
+            border: 1px solid rgba(255, 255, 255, 0.12);
+            color: #ffffff;
+        }
+        .rbx-btn {
+            background: rgba(25, 27, 29, 0.85);
+            border: 1px solid rgba(255, 255, 255, 0.18);
+            transition: all 0.12s ease;
+        }
+        .rbx-btn:hover {
+            background: rgba(55, 60, 66, 0.95);
+            transform: translateY(-1px);
+        }
+        .rbx-btn:active {
+            transform: translateY(1px);
+        }
+        /* Tilted Roblox Square Logo */
+        .rbx-logo-icon {
+            width: 22px;
+            height: 22px;
+            border: 4.5px solid #ffffff;
+            transform: rotate(14deg);
+            position: relative;
+            border-radius: 2px;
+        }
+        .rbx-logo-icon::after {
+            content: '';
+            position: absolute;
+            top: 50%;
+            left: 50%;
+            width: 4px;
+            height: 4px;
+            background: #ffffff;
+            transform: translate(-50%, -50%);
+        }
+        /* Custom Scrollbar for Chat */
+        ::-webkit-scrollbar {
+            width: 5px;
+        }
+        ::-webkit-scrollbar-track {
+            background: rgba(0, 0, 0, 0.2);
+        }
+        ::-webkit-scrollbar-thumb {
+            background: rgba(255, 255, 255, 0.3);
+            border-radius: 4px;
+        }
+        /* Virtual Joystick Styling */
+        #joystick-zone {
+            touch-action: none;
+        }
+        @keyframes pulseGlow {
+            0%, 100% { box-shadow: 0 0 12px rgba(0, 210, 255, 0.6); }
+            50% { box-shadow: 0 0 22px rgba(0, 210, 255, 0.95); }
+        }
+        .shift-lock-active {
+            border-color: #00b0ff !important;
+            background: rgba(0, 140, 255, 0.35) !important;
+        }
+    </style>
+</head>
+<body>
+
+    <!-- 3D Viewport -->
+    <canvas id="game-canvas"></canvas>
+
+    <!-- Shift Lock Crosshair (Center Screen) -->
+    <div id="shift-crosshair" class="hidden fixed inset-0 pointer-events-none flex items-center justify-center z-10">
+        <div class="w-5 h-5 border-2 border-white rounded-full flex items-center justify-center shadow-md opacity-85">
+            <div class="w-1.5 h-1.5 bg-sky-400 rounded-full"></div>
+        </div>
+    </div>
+
+    <!-- Top-Left Classic Roblox HUD Controls -->
+    <div class="fixed top-3 left-3 z-30 flex items-center gap-2 flex-wrap">
+        <!-- Tilted Menu Button -->
+        <button id="btn-menu" title="Game Menu & Modes" class="rbx-btn w-10 h-10 rounded-lg flex items-center justify-center shadow-lg">
+            <div class="rbx-logo-icon"></div>
+        </button>
+
+        <!-- Chat Toggle -->
+        <button id="btn-chat" title="Toggle Chat" class="rbx-btn w-10 h-10 rounded-lg flex items-center justify-center shadow-lg text-white">
+            <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24">
+                <path stroke-linecap="round" stroke-linejoin="round" d="M8 10h.01M12 10h.01M16 10h.01M21 12c0 4.418-4.03 8-9 8a9.863 9.863 0 01-4.255-.949L3 20l1.395-3.72C3.512 15.042 3 13.574 3 12c0-4.418 4.03-8 9-8s9 3.582 9 8z"></path>
+            </svg>
+        </button>
+
+        <!-- Avatar Editor Button -->
+        <button id="btn-avatar" title="Customize Avatar" class="rbx-btn px-3 h-10 rounded-lg flex items-center gap-2 shadow-lg text-sm font-bold tracking-wide">
+            <svg class="w-4 h-4 text-sky-400" fill="currentColor" viewBox="0 0 20 20">
+                <path fill-rule="evenodd" d="M10 9a3 3 0 100-6 3 3 0 000 6zm-7 9a7 7 0 1114 0H3z" clip-rule="evenodd"></path>
+            </svg>
+            <span class="hidden sm:inline">Avatar</span>
+        </button>
+
+        <!-- Mode Switcher Pill -->
+        <div class="rbx-panel rounded-lg p-1 flex items-center gap-1 shadow-lg">
+            <button id="mode-obby" class="px-3 py-1.5 rounded-md text-xs sm:text-sm font-bold bg-emerald-600 text-white shadow transition">
+                🏔️ Obby Tower
+            </button>
+            <button id="mode-sandbox" class="px-3 py-1.5 rounded-md text-xs sm:text-sm font-bold text-gray-300 hover:text-white transition">
+                🧱 Sandbox Builder
+            </button>
+        </div>
+
+        <!-- Shift-Lock & Reset Quick Buttons -->
+        <button id="btn-shiftlock" title="Toggle Shift Lock (Shift)" class="rbx-btn px-2.5 h-10 rounded-lg flex items-center gap-1.5 shadow-lg text-xs font-bold">
+            <span class="w-2.5 h-2.5 rounded-full bg-sky-400 inline-block"></span>
+            <span class="hidden md:inline">ShiftLock</span>
+        </button>
+
+        <button id="btn-reset" title="Reset Character (R)" class="rbx-btn px-2.5 h-10 rounded-lg flex items-center gap-1 shadow-lg text-xs font-bold text-rose-300 hover:text-rose-200">
+            <span>💀 Reset (R)</span>
+        </button>
+    </div>
+
+    <!-- Top-Right Classic Leaderboard & Stage Status -->
+    <div class="fixed top-3 right-3 z-20 flex flex-col items-end gap-2">
+        <!-- Stage / Mode Banner -->
+        <div id="stage-banner" class="rbx-panel px-4 py-2 rounded-lg shadow-lg flex items-center gap-3">
+            <div>
+                <div class="text-[10px] uppercase tracking-wider text-gray-400 font-bold">Current Experience</div>
+                <div id="hud-mode-title" class="text-sm font-black text-emerald-400">OBBY TOWER — STAGE 1 / 8</div>
+            </div>
+            <button id="btn-toggle-lb" class="text-xs bg-white/10 hover:bg-white/20 px-2 py-1 rounded font-bold">Players</button>
+        </div>
+
+        <!-- Player List Leaderboard -->
+        <div id="leaderboard-panel" class="rbx-panel w-56 sm:w-64 rounded-lg overflow-hidden shadow-xl text-xs">
+            <div class="bg-black/40 px-3 py-1.5 flex justify-between font-bold text-gray-300 border-b border-white/10">
+                <span>Player</span>
+                <span id="lb-stat-header">Stage</span>
+            </div>
+            <div id="leaderboard-list" class="divide-y divide-white/5">
+                <!-- Populated dynamically -->
+            </div>
+        </div>
+    </div>
+
+    <!-- Top-Left Chat Box (Collapsible) -->
+    <div id="chat-container" class="fixed top-16 left-3 z-20 w-72 sm:w-80 rbx-panel rounded-lg shadow-xl flex flex-col overflow-hidden transition-all duration-200">
+        <div id="chat-messages" class="h-36 overflow-y-auto p-2.5 space-y-1.5 text-xs leading-relaxed">
+            <div class="text-amber-300 font-semibold">[System]: Welcome to BloxWorld! Use WASD to walk, Space to jump, Right-Click drag to orbit camera.</div>
+        </div>
+        <form id="chat-form" class="border-t border-white/15 flex bg-black/40">
+            <input id="chat-input" type="text" maxlength="90" placeholder="Click here or press '/' to chat..." class="w-full bg-transparent px-2.5 py-1.5 text-xs text-white placeholder-gray-400 focus:outline-none">
+            <button type="submit" class="px-3 text-xs font-bold text-sky-400 hover:text-sky-300">Send</button>
+        </form>
+    </div>
+
+    <!-- Sandbox Builder Hotbar (Visible only in Sandbox Mode) -->
+    <div id="sandbox-toolbar" class="hidden fixed bottom-5 left-1/2 -translate-x-1/2 z-20 rbx-panel px-3 py-2.5 rounded-xl shadow-2xl flex flex-col items-center gap-2 max-w-[95vw]">
+        <div class="flex items-center gap-2 flex-wrap justify-center">
+            <!-- Tool Modes -->
+            <button id="tool-place" class="px-3 py-1.5 rounded-lg text-xs font-bold bg-sky-600 text-white shadow flex items-center gap-1">
+                <span>🧱 Place (Left-Click)</span>
+            </button>
+            <button id="tool-delete" class="px-3 py-1.5 rounded-lg text-xs font-bold bg-white/10 hover:bg-rose-600/80 text-white transition flex items-center gap-1">
+                <span>🔨 Delete</span>
+            </button>
+            <button id="tool-paint" class="px-3 py-1.5 rounded-lg text-xs font-bold bg-white/10 hover:bg-amber-600/80 text-white transition flex items-center gap-1">
+                <span>🎨 Paint</span>
+            </button>
+            <div class="h-5 w-px bg-white/20 mx-1"></div>
+            <!-- Block Size Selector -->
+            <select id="block-size-select" class="bg-black/60 border border-white/20 rounded-lg px-2 py-1 text-xs font-bold text-white focus:outline-none">
+                <option value="2,2,2">Brick (2x2x2)</option>
+                <option value="4,2,2">Long Brick (4x2x2)</option>
+                <option value="4,1,4">Plate (4x1x4)</option>
+                <option value="2,4,2">Pillar (2x4x2)</option>
+            </select>
+            <button id="btn-clear-blocks" class="px-2.5 py-1.5 rounded-lg text-xs font-bold bg-rose-900/70 hover:bg-rose-700 text-rose-200 transition">
+                Clear All
+            </button>
+        </div>
+        <!-- Classic BrickColor Palette -->
+        <div id="brick-color-palette" class="flex items-center gap-1.5 flex-wrap justify-center">
+            <!-- Swatches injected by JS -->
+        </div>
+    </div>
+
+    <!-- Toast Notification Banner -->
+    <div id="toast-banner" class="fixed top-20 left-1/2 -translate-x-1/2 z-40 pointer-events-none opacity-0 transition-opacity duration-300">
+        <div id="toast-text" class="rbx-panel px-5 py-2.5 rounded-full font-black text-sm tracking-wide text-amber-300 shadow-2xl border border-amber-400/40">
+            Checkpoint Reached!
+        </div>
+    </div>
+
+    <!-- Avatar Customization Modal -->
+    <div id="avatar-modal" class="hidden fixed inset-0 z-50 bg-black/65 backdrop-blur-sm flex items-center justify-center p-4">
+        <div class="rbx-panel w-full max-w-md rounded-2xl shadow-2xl overflow-hidden border border-white/20">
+            <div class="bg-black/40 px-5 py-3.5 flex items-center justify-between border-b border-white/10">
+                <h2 class="text-lg font-black tracking-wide flex items-center gap-2">
+                    <span>👤</span> Avatar Editor (R6 Classic)
+                </h2>
+                <button id="close-avatar-modal" class="w-8 h-8 rounded-lg bg-white/10 hover:bg-white/20 font-bold">✕</button>
+            </div>
+            <div class="p-5 space-y-4 max-h-[80vh] overflow-y-auto">
+                <!-- Display Name -->
+                <div>
+                    <label class="block text-xs font-bold uppercase text-gray-400 mb-1">Robloxian Username</label>
+                    <input id="avatar-name-input" type="text" maxlength="16" value="Guest_1337" class="w-full bg-black/50 border border-white/20 rounded-lg px-3 py-2 text-sm font-bold text-white focus:outline-none focus:border-sky-400">
+                </div>
+
+                <!-- Skin Tone -->
+                <div>
+                    <label class="block text-xs font-bold uppercase text-gray-400 mb-1.5">Head & Arms (Skin Tone)</label>
+                    <div id="skin-swatches" class="flex gap-2 flex-wrap"></div>
+                </div>
+
+                <!-- Torso Color -->
+                <div>
+                    <label class="block text-xs font-bold uppercase text-gray-400 mb-1.5">Torso Shirt Color</label>
+                    <div id="shirt-swatches" class="flex gap-2 flex-wrap"></div>
+                </div>
+
+                <!-- Legs Color -->
+                <div>
+                    <label class="block text-xs font-bold uppercase text-gray-400 mb-1.5">Legs / Pants Color</label>
+                    <div id="pants-swatches" class="flex gap-2 flex-wrap"></div>
+                </div>
+
+                <!-- Classic Blocky Hats / Accessories -->
+                <div>
+                    <label class="block text-xs font-bold uppercase text-gray-400 mb-1.5">Classic Hats & Accessories</label>
+                    <div class="grid grid-cols-2 sm:grid-cols-3 gap-2" id="hat-selector">
+                        <button data-hat="none" class="hat-opt p-2 rounded-lg border border-sky-400 bg-sky-500/20 text-xs font-bold">🚫 None</button>
+                        <button data-hat="cap" class="hat-opt p-2 rounded-lg border border-white/15 bg-white/5 hover:bg-white/10 text-xs font-bold">🧢 Red Cap</button>
+                        <button data-hat="tophat" class="hat-opt p-2 rounded-lg border border-white/15 bg-white/5 hover:bg-white/10 text-xs font-bold">🎩 Top Hat</button>
+                        <button data-hat="crown" class="hat-opt p-2 rounded-lg border border-white/15 bg-white/5 hover:bg-white/10 text-xs font-bold">👑 Gold Crown</button>
+                        <button data-hat="dominus" class="hat-opt p-2 rounded-lg border border-white/15 bg-white/5 hover:bg-white/10 text-xs font-bold"> hood Dark Hood</button>
+                        <button data-hat="visor" class="hat-opt p-2 rounded-lg border border-white/15 bg-white/5 hover:bg-white/10 text-xs font-bold">🕶️ Neon Visor</button>
+                    </div>
+                </div>
+            </div>
+            <div class="bg-black/40 px-5 py-3 flex justify-end">
+                <button id="save-avatar-btn" class="px-5 py-2 rounded-lg bg-emerald-600 hover:bg-emerald-500 font-black text-sm shadow-lg">Done</button>
+            </div>
+        </div>
+    </div>
+
+    <!-- Main Menu / Controls Help Modal -->
+    <div id="menu-modal" class="hidden fixed inset-0 z-50 bg-black/65 backdrop-blur-sm flex items-center justify-center p-4">
+        <div class="rbx-panel w-full max-w-md rounded-2xl shadow-2xl overflow-hidden border border-white/20">
+            <div class="bg-black/40 px-5 py-3.5 flex items-center justify-between border-b border-white/10">
+                <div class="flex items-center gap-2.5">
+                    <div class="rbx-logo-icon scale-75"></div>
+                    <h2 class="text-lg font-black">BloxWorld Settings & Controls</h2>
+                </div>
+                <button id="close-menu-modal" class="w-8 h-8 rounded-lg bg-white/10 hover:bg-white/20 font-bold">✕</button>
+            </div>
+            <div class="p-5 space-y-4 text-sm">
+                <div class="bg-black/35 p-3.5 rounded-xl space-y-2 border border-white/10">
+                    <div class="font-bold text-sky-400 uppercase text-xs tracking-wider">Controls</div>
+                    <div class="grid grid-cols-2 gap-y-1.5 text-xs text-gray-200">
+                        <span class="font-bold text-white">W A S D / Arrows</span><span>Move Character</span>
+                        <span class="font-bold text-white">Spacebar</span><span>Jump</span>
+                        <span class="font-bold text-white">Right-Click Drag</span><span>Orbit Camera</span>
+                        <span class="font-bold text-white">Mouse Wheel</span><span>Zoom (In to 1st Person)</span>
+                        <span class="font-bold text-white">Shift Key</span><span>Toggle Shift-Lock</span>
+                        <span class="font-bold text-white">R Key</span><span>Reset / Respawn</span>
+                    </div>
+                </div>
+
+                <div class="flex items-center justify-between bg-black/35 p-3 rounded-xl border border-white/10">
+                    <span class="font-bold">Retro Sound Effects (Web Audio)</span>
+                    <button id="toggle-sound-btn" class="px-3 py-1 rounded-lg bg-emerald-600 font-bold text-xs">ON</button>
+                </div>
+
+                <div class="grid grid-cols-2 gap-2 pt-1">
+                    <button id="menu-respawn-btn" class="py-2.5 rounded-xl bg-rose-600 hover:bg-rose-500 font-black text-xs">Respawn Character</button>
+                    <button id="menu-resume-btn" class="py-2.5 rounded-xl bg-sky-600 hover:bg-sky-500 font-black text-xs">Resume Game</button>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- Mobile Touch Controls (Shown on Touch / Small Screens) -->
+    <div id="mobile-controls" class="fixed bottom-4 inset-x-4 z-20 flex justify-between items-end pointer-events-none md:hidden">
+        <!-- Virtual Thumbstick -->
+        <div id="joystick-zone" class="w-28 h-28 rounded-full bg-black/35 border-2 border-white/25 relative pointer-events-auto flex items-center justify-center">
+            <div id="joystick-knob" class="w-11 h-11 rounded-full bg-white/75 shadow-lg pointer-events-none"></div>
+        </div>
+        <!-- Jump Button -->
+        <button id="mobile-jump-btn" class="w-20 h-20 rounded-full bg-white/30 active:bg-white/60 border-2 border-white/40 flex items-center justify-center pointer-events-auto shadow-xl">
+            <svg class="w-9 h-9 text-white" fill="none" stroke="currentColor" stroke-width="3" viewBox="0 0 24 24">
+                <path stroke-linecap="round" stroke-linejoin="round" d="M5 15l7-7 7 7"></path>
+            </svg>
+        </button>
+    </div>
+
+    <script>
+    /**
+     * ============================================================================
+     * BLOXWORLD - CLASSIC 3D ROBLOX-STYLE SANDBOX & OBBY ENGINE
+     * ============================================================================
+     */
+
+    // ----------------------------------------------------------------------------
+    // 1. PROCEDURAL RETRO WEB AUDIO SYNTHESIZER (Classic Roblox SFX)
+    // ----------------------------------------------------------------------------
+    class RetroSoundEngine {
+        constructor() {
+            this.enabled = true;
+            this.ctx = null;
+            this.lastStepTime = 0;
+        }
+
+        init() {
+            if (!this.ctx) {
+                const AudioCtx = window.AudioContext || window.webkitAudioContext;
+                if (AudioCtx) this.ctx = new AudioCtx();
+            }
+            if (this.ctx && this.ctx.state === 'suspended') {
+                this.ctx.resume();
+            }
+        }
+
+        // Classic bouncy Roblox jump "Boing/Swoosh"
+        playJump() {
+            if (!this.enabled) return;
+            this.init();
+            if (!this.ctx) return;
+            const now = this.ctx.currentTime;
+            const osc = this.ctx.createOscillator();
+            const gain = this.ctx.createGain();
+            osc.type = 'sine';
+            osc.frequency.setValueAtTime(190, now);
+            osc.frequency.exponentialRampToValueAtTime(520, now + 0.16);
+            gain.gain.setValueAtTime(0.18, now);
+            gain.gain.exponentialRampToValueAtTime(0.001, now + 0.18);
+            osc.connect(gain);
+            gain.connect(this.ctx.destination);
+            osc.start(now);
+            osc.stop(now + 0.19);
+        }
+
+        // Classic "Oof" / Brick Shatter Respawn sound
+        playOof() {
+            if (!this.enabled) return;
+            this.init();
+            if (!this.ctx) return;
+            const now = this.ctx.currentTime;
+
+            // Low vocal-style formant drop
+            const osc = this.ctx.createOscillator();
+            const gain = this.ctx.createGain();
+            osc.type = 'sawtooth';
+            osc.frequency.setValueAtTime(240, now);
+            osc.frequency.exponentialRampToValueAtTime(95, now + 0.28);
+
+            const filter = this.ctx.createBiquadFilter();
+            filter.type = 'lowpass';
+            filter.frequency.setValueAtTime(650, now);
+
+            gain.gain.setValueAtTime(0.28, now);
+            gain.gain.exponentialRampToValueAtTime(0.001, now + 0.32);
+
+            osc.connect(filter);
+            filter.connect(gain);
+            gain.connect(this.ctx.destination);
+            osc.start(now);
+            osc.stop(now + 0.34);
+        }
+
+        // Plastic stud footstep tap
+        playFootstep() {
+            if (!this.enabled) return;
+            this.init();
+            if (!this.ctx) return;
+            const now = this.ctx.currentTime;
+            if (now - this.lastStepTime < 0.26) return;
+            this.lastStepTime = now;
+
+            const osc = this.ctx.createOscillator();
+            const gain = this.ctx.createGain();
+            osc.type = 'triangle';
+            osc.frequency.setValueAtTime(140 + Math.random() * 35, now);
+            osc.frequency.exponentialRampToValueAtTime(55, now + 0.05);
+            gain.gain.setValueAtTime(0.07, now);
+            gain.gain.exponentialRampToValueAtTime(0.001, now + 0.055);
+            osc.connect(gain);
+            gain.connect(this.ctx.destination);
+            osc.start(now);
+            osc.stop(now + 0.06);
+        }
+
+        // Checkpoint / Victory chime
+        playCheckpoint(isWin = false) {
+            if (!this.enabled) return;
+            this.init();
+            if (!this.ctx) return;
+            const now = this.ctx.currentTime;
+            const notes = isWin ? [523.25, 659.25, 783.99, 1046.5] : [587.33, 880];
+            notes.forEach((freq, idx) => {
+                const osc = this.ctx.createOscillator();
+                const gain = this.ctx.createGain();
+                osc.type = 'triangle';
+                osc.frequency.setValueAtTime(freq, now + idx * 0.09);
+                gain.gain.setValueAtTime(0.18, now + idx * 0.09);
+                gain.gain.exponentialRampToValueAtTime(0.001, now + idx * 0.09 + 0.35);
+                osc.connect(gain);
+                gain.connect(this.ctx.destination);
+                osc.start(now + idx * 0.09);
+                osc.stop(now + idx * 0.09 + 0.36);
+            });
+        }
+
+        // Plastic block snap click
+        playClick(pitch = 420) {
+            if (!this.enabled) return;
+            this.init();
+            if (!this.ctx) return;
+            const now = this.ctx.currentTime;
+            const osc = this.ctx.createOscillator();
+            const gain = this.ctx.createGain();
+            osc.type = 'square';
+            osc.frequency.setValueAtTime(pitch, now);
+            osc.frequency.exponentialRampToValueAtTime(pitch * 0.6, now + 0.06);
+            gain.gain.setValueAtTime(0.12, now);
+            gain.gain.exponentialRampToValueAtTime(0.001, now + 0.07);
+            osc.connect(gain);
+            gain.connect(this.ctx.destination);
+            osc.start(now);
+            osc.stop(now + 0.075);
+        }
+    }
+
+    const sfx = new RetroSoundEngine();
+
+    // ----------------------------------------------------------------------------
+    // 2. PROCEDURAL TEXTURES (ICONIC ROBLOX STUDS & CLASSIC SMILE FACE)
+    // ----------------------------------------------------------------------------
+    function createStudTexture(hexColor = '#4a9e45', repeatX = 1, repeatZ = 1) {
+        const canvas = document.createElement('canvas');
+        canvas.width = 128;
+        canvas.height = 128;
+        const ctx = canvas.getContext('2d');
+
+        // Base plastic color
+        ctx.fillStyle = hexColor;
+        ctx.fillRect(0, 0, 128, 128);
+
+        // Subtle bevel edge
+        ctx.strokeStyle = 'rgba(255,255,255,0.14)';
+        ctx.lineWidth = 4;
+        ctx.strokeRect(2, 2, 124, 124);
+        ctx.strokeStyle = 'rgba(0,0,0,0.16)';
+        ctx.lineWidth = 3;
+        ctx.strokeRect(0, 0, 128, 128);
+
+        // Raised circular Roblox stud in center
+        const cx = 64, cy = 64, r = 34;
+        // Shadow under stud
+        ctx.beginPath();
+        ctx.arc(cx + 3, cy + 4, r, 0, Math.PI * 2);
+        ctx.fillStyle = 'rgba(0,0,0,0.25)';
+        ctx.fill();
+
+        // Main stud cap
+        ctx.beginPath();
+        ctx.arc(cx, cy, r, 0, Math.PI * 2);
+        ctx.fillStyle = hexColor;
+        ctx.fill();
+
+        // Top highlight ring on stud
+        ctx.beginPath();
+        ctx.arc(cx, cy, r - 2, 0, Math.PI * 2);
+        ctx.strokeStyle = 'rgba(255,255,255,0.28)';
+        ctx.lineWidth = 4;
+        ctx.stroke();
+
+        // Inner bevel
+        ctx.beginPath();
+        ctx.arc(cx, cy, r - 6, 0, Math.PI * 2);
+        ctx.strokeStyle = 'rgba(0,0,0,0.12)';
+        ctx.lineWidth = 2;
+        ctx.stroke();
+
+        const tex = new THREE.CanvasTexture(canvas);
+        tex.wrapS = THREE.RepeatWrapping;
+        tex.wrapT = THREE.RepeatWrapping;
+        tex.repeat.set(repeatX, repeatZ);
+        tex.anisotropy = 4;
+        return tex;
+    }
+
+    function createClassicFaceTexture(bgHex = '#f5cd30') {
+        const canvas = document.createElement('canvas');
+        canvas.width = 256;
+        canvas.height = 256;
+        const ctx = canvas.getContext('2d');
+
+        // Head skin background
+        ctx.fillStyle = bgHex;
+        ctx.fillRect(0, 0, 256, 256);
+
+        // Classic Roblox Eyes (two black ovals with tiny white shine)
+        ctx.fillStyle = '#181818';
+        // Left eye
+        ctx.beginPath();
+        ctx.ellipse(92, 102, 13, 18, 0, 0, Math.PI * 2);
+        ctx.fill();
+        // Right eye
+        ctx.beginPath();
+        ctx.ellipse(164, 102, 13, 18, 0, 0, Math.PI * 2);
+        ctx.fill();
+
+        // Eye glints
+        ctx.fillStyle = '#ffffff';
+        ctx.beginPath();
+        ctx.arc(88, 95, 4, 0, Math.PI * 2);
+        ctx.arc(160, 95, 4, 0, Math.PI * 2);
+        ctx.fill();
+
+        // Classic curved Roblox smile
+        ctx.strokeStyle = '#181818';
+        ctx.lineWidth = 11;
+        ctx.lineCap = 'round';
+        ctx.beginPath();
+        ctx.arc(128, 128, 46, 0.22 * Math.PI, 0.78 * Math.PI);
+        ctx.stroke();
+
+        const tex = new THREE.CanvasTexture(canvas);
+        return tex;
+    }
+
+    // ----------------------------------------------------------------------------
+    // 3. THREE.JS SCENE, LIGHTING, SKYBOX & CLOUDS
+    // ----------------------------------------------------------------------------
+    const canvas = document.getElementById('game-canvas');
+    const renderer = new THREE.WebGLRenderer({ canvas, antialias: true, powerPreference: 'high-performance' });
+    renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
+    renderer.setSize(window.innerWidth, window.innerHeight);
+    renderer.shadowMap.enabled = true;
+    renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+
+    const scene = new THREE.Scene();
+    scene.background = new THREE.Color('#7ec8f8');
+    scene.fog = new THREE.FogExp2('#8fd3ff', 0.0028);
+
+    const camera = new THREE.PerspectiveCamera(65, window.innerWidth / window.innerHeight, 0.1, 1000);
+
+    // Three-point Classic Daylight Lighting
+    const hemiLight = new THREE.HemisphereLight('#ffffff', '#5a8f49', 0.68);
+    hemiLight.position.set(0, 120, 0);
+    scene.add(hemiLight);
+
+    const dirLight = new THREE.DirectionalLight('#fff8e7', 0.92);
+    dirLight.position.set(65, 110, 55);
+    dirLight.castShadow = true;
+    dirLight.shadow.mapSize.width = 2048;
+    dirLight.shadow.mapSize.height = 2048;
+    dirLight.shadow.camera.near = 10;
+    dirLight.shadow.camera.far = 300;
+    const d = 95;
+    dirLight.shadow.camera.left = -d;
+    dirLight.shadow.camera.right = d;
+    dirLight.shadow.camera.top = d;
+    dirLight.shadow.camera.bottom = -d;
+    dirLight.shadow.bias = -0.0005;
+    scene.add(dirLight);
+
+    // Blocky Roblox Clouds floating in sky
+    const cloudsGroup = new THREE.Group();
+    const cloudMat = new THREE.MeshLambertMaterial({ color: '#ffffff', transparent: true, opacity: 0.92 });
+    for (let i = 0; i < 24; i++) {
+        const cloud = new THREE.Group();
+        const puffs = 2 + Math.floor(Math.random() * 3);
+        for (let p = 0; p < puffs; p++) {
+            const w = 10 + Math.random() * 14;
+            const h = 3 + Math.random() * 3;
+            const l = 8 + Math.random() * 12;
+            const box = new THREE.Mesh(new THREE.BoxGeometry(w, h, l), cloudMat);
+            box.position.set((p - 1) * 7, (Math.random() - 0.5) * 2, (Math.random() - 0.5) * 5);
+            cloud.add(box);
+        }
+        cloud.position.set(
+            (Math.random() - 0.5) * 360,
+            58 + Math.random() * 28,
+            (Math.random() - 0.5) * 360
+        );
+        cloudsGroup.add(cloud);
+    }
+    scene.add(cloudsGroup);
+
+    // ----------------------------------------------------------------------------
+    // 4. R6 BLOCKY CHARACTER BUILDER (PLAYER & AI BOTS)
+    // ----------------------------------------------------------------------------
+    class R6Character {
+        constructor(options = {}) {
+            this.name = options.name || 'Guest_1337';
+            this.skinColor = options.skinColor || '#f5cd30'; // Classic Bright Yellow
+            this.shirtColor = options.shirtColor || '#0d69ac'; // Classic Roblox Blue
+            this.pantsColor = options.pantsColor || '#4b974b'; // Classic Roblox Green
+            this.hatType = options.hatType || 'none';
+            this.isAI = options.isAI || false;
+
+            this.root = new THREE.Group();
+            this.buildMesh();
+            this.createNameTag();
+        }
+
+        buildMesh() {
+            // Clear existing children except nametag if rebuilding
+            while (this.root.children.length > 0) {
+                this.root.remove(this.root.children[0]);
+            }
+
+            const skinMat = new THREE.MeshStandardMaterial({ color: this.skinColor, roughness: 0.45 });
+            const shirtMat = new THREE.MeshStandardMaterial({ color: this.shirtColor, roughness: 0.55 });
+            const pantsMat = new THREE.MeshStandardMaterial({ color: this.pantsColor, roughness: 0.6 });
+
+            // Face material array (+X, -X, +Y, -Y, +Z front, -Z back)
+            const faceTex = createClassicFaceTexture(this.skinColor);
+            const faceFrontMat = new THREE.MeshStandardMaterial({ map: faceTex, roughness: 0.4 });
+            const headMaterials = [skinMat, skinMat, skinMat, skinMat, faceFrontMat, skinMat];
+
+            // Dimensions (Classic R6 proportions: 1 stud = 0.5 units -> total height ~5 units)
+            // Torso: 2x2x1 studs -> 2.0 x 2.0 x 1.0
+            this.torso = new THREE.Mesh(new THREE.BoxGeometry(2.0, 2.0, 1.0), shirtMat);
+            this.torso.position.y = 3.0;
+            this.torso.castShadow = true;
+            this.torso.receiveShadow = true;
+            this.root.add(this.torso);
+
+            // Head: slightly beveled look via rounded cylinder or crisp block
+            this.head = new THREE.Mesh(new THREE.BoxGeometry(1.18, 1.18, 1.18), headMaterials);
+            this.head.position.y = 4.62;
+            this.head.castShadow = true;
+            this.root.add(this.head);
+
+            // Classic top stud on head
+            const headStud = new THREE.Mesh(new THREE.CylinderGeometry(0.32, 0.32, 0.16, 16), skinMat);
+            headStud.position.y = 0.65;
+            this.head.add(headStud);
+
+            // Pivot Groups for Limbs (so limbs swing cleanly from shoulders and hips)
+            this.leftArmPivot = new THREE.Group();
+            this.leftArmPivot.position.set(-1.5, 3.85, 0);
+            const leftArm = new THREE.Mesh(new THREE.BoxGeometry(0.95, 2.0, 0.95), skinMat);
+            leftArm.position.y = -0.85;
+            leftArm.castShadow = true;
+            this.leftArmPivot.add(leftArm);
+            this.root.add(this.leftArmPivot);
+
+            this.rightArmPivot = new THREE.Group();
+            this.rightArmPivot.position.set(1.5, 3.85, 0);
+            const rightArm = new THREE.Mesh(new THREE.BoxGeometry(0.95, 2.0, 0.95), skinMat);
+            rightArm.position.y = -0.85;
+            rightArm.castShadow = true;
+            this.rightArmPivot.add(rightArm);
+            this.root.add(this.rightArmPivot);
+
+            this.leftLegPivot = new THREE.Group();
+            this.leftLegPivot.position.set(-0.5, 2.0, 0);
+            const leftLeg = new THREE.Mesh(new THREE.BoxGeometry(0.96, 2.0, 0.96), pantsMat);
+            leftLeg.position.y = -1.0;
+            leftLeg.castShadow = true;
+            this.leftLegPivot.add(leftLeg);
+            this.root.add(this.leftLegPivot);
+
+            this.rightLegPivot = new THREE.Group();
+            this.rightLegPivot.position.set(0.5, 2.0, 0);
+            const rightLeg = new THREE.Mesh(new THREE.BoxGeometry(0.96, 2.0, 0.96), pantsMat);
+            rightLeg.position.y = -1.0;
+            rightLeg.castShadow = true;
+            this.rightLegPivot.add(rightLeg);
+            this.root.add(this.rightLegPivot);
+
+            // Attach Hat / Accessory
+            this.attachHat(this.hatType);
+            if (this.nameSprite) {
+                this.root.add(this.nameSprite);
+            }
+        }
+
+        attachHat(type) {
+            if (this.hatGroup) {
+                this.head.remove(this.hatGroup);
+            }
+            this.hatGroup = new THREE.Group();
+            if (type === 'cap') {
+                const dome = new THREE.Mesh(
+                    new THREE.BoxGeometry(1.26, 0.55, 1.26),
+                    new THREE.MeshStandardMaterial({ color: '#d92626', roughness: 0.4 })
+                );
+                dome.position.y = 0.65;
+                const brim = new THREE.Mesh(
+                    new THREE.BoxGeometry(1.24, 0.14, 0.75),
+                    new THREE.MeshStandardMaterial({ color: '#b31b1b', roughness: 0.4 })
+                );
+                brim.position.set(0, 0.44, 0.72);
+                this.hatGroup.add(dome, brim);
+            } else if (type === 'tophat') {
+                const brim = new THREE.Mesh(
+                    new THREE.CylinderGeometry(1.05, 1.05, 0.14, 20),
+                    new THREE.MeshStandardMaterial({ color: '#1b1d1f', roughness: 0.5 })
+                );
+                brim.position.y = 0.6;
+                const cyl = new THREE.Mesh(
+                    new THREE.CylinderGeometry(0.68, 0.68, 1.15, 20),
+                    new THREE.MeshStandardMaterial({ color: '#22252a', roughness: 0.5 })
+                );
+                cyl.position.y = 1.18;
+                const band = new THREE.Mesh(
+                    new THREE.CylinderGeometry(0.7, 0.7, 0.2, 20),
+                    new THREE.MeshStandardMaterial({ color: '#e11d48', roughness: 0.3 })
+                );
+                band.position.y = 0.75;
+                this.hatGroup.add(brim, cyl, band);
+            } else if (type === 'crown') {
+                const goldMat = new THREE.MeshStandardMaterial({ color: '#fbbf24', metalness: 0.6, roughness: 0.25 });
+                const base = new THREE.Mesh(new THREE.CylinderGeometry(0.72, 0.68, 0.35, 16), goldMat);
+                base.position.y = 0.72;
+                this.hatGroup.add(base);
+                for (let i = 0; i < 6; i++) {
+                    const ang = (i / 6) * Math.PI * 2;
+                    const spike = new THREE.Mesh(new THREE.ConeGeometry(0.18, 0.42, 4), goldMat);
+                    spike.position.set(Math.cos(ang) * 0.55, 1.02, Math.sin(ang) * 0.55);
+                    this.hatGroup.add(spike);
+                }
+            } else if (type === 'dominus') {
+                const hoodMat = new THREE.MeshStandardMaterial({ color: '#1e1b4b', roughness: 0.4 });
+                const trimMat = new THREE.MeshStandardMaterial({ color: '#38bdf8', emissive: '#0284c7', emissiveIntensity: 0.4 });
+                const top = new THREE.Mesh(new THREE.BoxGeometry(1.42, 0.35, 1.42), hoodMat);
+                top.position.y = 0.75;
+                const leftSide = new THREE.Mesh(new THREE.BoxGeometry(0.24, 1.35, 1.38), hoodMat);
+                leftSide.position.set(-0.68, 0.1, 0);
+                const rightSide = new THREE.Mesh(new THREE.BoxGeometry(0.24, 1.35, 1.38), hoodMat);
+                rightSide.position.set(0.68, 0.1, 0);
+                const backSide = new THREE.Mesh(new THREE.BoxGeometry(1.42, 1.35, 0.24), hoodMat);
+                backSide.position.set(0, 0.1, -0.64);
+                const visorGlow = new THREE.Mesh(new THREE.BoxGeometry(1.16, 0.15, 0.15), trimMat);
+                visorGlow.position.set(0, 0.55, 0.66);
+                this.hatGroup.add(top, leftSide, rightSide, backSide, visorGlow);
+            } else if (type === 'visor') {
+                const visorMat = new THREE.MeshStandardMaterial({
+                    color: '#00f2fe',
+                    emissive: '#0284c7',
+                    emissiveIntensity: 0.65,
+                    transparent: true,
+                    opacity: 0.85
+                });
+                const glasses = new THREE.Mesh(new THREE.BoxGeometry(1.3, 0.36, 0.35), visorMat);
+                glasses.position.set(0, 0.18, 0.52);
+                this.hatGroup.add(glasses);
+            }
+            this.head.add(this.hatGroup);
+        }
+
+        createNameTag() {
+            if (this.nameSprite) {
+                this.root.remove(this.nameSprite);
+            }
+            const c = document.createElement('canvas');
+            c.width = 320;
+            c.height = 64;
+            const ctx = c.getContext('2d');
+            ctx.font = 'bold 28px "Source Sans 3", sans-serif';
+            ctx.textAlign = 'center';
+            ctx.fillStyle = 'rgba(0,0,0,0.55)';
+            ctx.fillText(this.name, 162, 42);
+            ctx.fillStyle = '#ffffff';
+            ctx.fillText(this.name, 160, 40);
+
+            const tex = new THREE.CanvasTexture(c);
+            const mat = new THREE.SpriteMaterial({ map: tex, transparent: true });
+            this.nameSprite = new THREE.Sprite(mat);
+            this.nameSprite.scale.set(5.5, 1.1, 1);
+            this.nameSprite.position.set(0, 6.2, 0);
+            this.root.add(this.nameSprite);
+        }
+
+        updateAppearance(opts) {
+            if (opts.name) this.name = opts.name;
+            if (opts.skinColor) this.skinColor = opts.skinColor;
+            if (opts.shirtColor) this.shirtColor = opts.shirtColor;
+            if (opts.pantsColor) this.pantsColor = opts.pantsColor;
+            if (opts.hatType !== undefined) this.hatType = opts.hatType;
+            this.buildMesh();
+            this.createNameTag();
+        }
+
+        animateLimbs(dt, speed, isGrounded, time) {
+            if (!isGrounded) {
+                // Classic Roblox arms-up jump pose!
+                this.leftArmPivot.rotation.x = THREE.MathUtils.lerp(this.leftArmPivot.rotation.x, -Math.PI * 0.85, dt * 12);
+                this.rightArmPivot.rotation.x = THREE.MathUtils.lerp(this.rightArmPivot.rotation.x, -Math.PI * 0.85, dt * 12);
+                this.leftLegPivot.rotation.x = THREE.MathUtils.lerp(this.leftLegPivot.rotation.x, 0.35, dt * 10);
+                this.rightLegPivot.rotation.x = THREE.MathUtils.lerp(this.rightLegPivot.rotation.x, -0.35, dt * 10);
+            } else if (speed > 0.4) {
+                // Classic brisk R6 walk/run swing
+                const swing = Math.sin(time * 13) * 0.85;
+                this.leftLegPivot.rotation.x = swing;
+                this.rightLegPivot.rotation.x = -swing;
+                this.leftArmPivot.rotation.x = -swing * 0.9;
+                this.rightArmPivot.rotation.x = swing * 0.9;
+            } else {
+                // Idle subtle breathing
+                this.leftLegPivot.rotation.x = THREE.MathUtils.lerp(this.leftLegPivot.rotation.x, 0, dt * 10);
+                this.rightLegPivot.rotation.x = THREE.MathUtils.lerp(this.rightLegPivot.rotation.x, 0, dt * 10);
+                this.leftArmPivot.rotation.x = Math.sin(time * 2.2) * 0.05;
+                this.rightArmPivot.rotation.x = -Math.sin(time * 2.2) * 0.05;
+            }
+        }
+    }
+
+    // ----------------------------------------------------------------------------
+    // 5. WORLD CONSTRUCTION: BASEPLATE, OBBY TOWER & SANDBOX BLOCKS
+    // ----------------------------------------------------------------------------
+    const worldGroup = new THREE.Group();
+    scene.add(worldGroup);
+
+    // Arrays for collision & dynamic behaviors
+    let solidColliders = [];     // { mesh, box, type: 'solid'|'lava'|'checkpoint'|'win', stage?, vx?, vy?, vz? }
+    let movingPlatforms = [];    // { mesh, startPos, axis, range, speed, offset, prevPos }
+    let spinningSweepers = [];   // { pivot, speed, barMesh }
+    let sandboxBlocks = [];      // User-placed blocks in Sandbox mode
+    let checkpoints = [];        // Positions of checkpoints in Obby mode
+
+    // Classic Green Studded Baseplate
+    const baseplateTex = createStudTexture('#4b974b', 45, 45);
+    const baseplateGeo = new THREE.BoxGeometry(180, 2, 180);
+    const baseplateMat = new THREE.MeshStandardMaterial({ map: baseplateTex, roughness: 0.55 });
+    const baseplate = new THREE.Mesh(baseplateGeo, baseplateMat);
+    baseplate.position.set(0, -1, 0);
+    baseplate.receiveShadow = true;
+    scene.add(baseplate);
+
+    // Helper to create a classic Roblox Part (Brick)
+    function createPart(w, h, d, x, y, z, colorHex, options = {}) {
+        const tex = options.noStuds ? null : createStudTexture(colorHex, Math.max(1, Math.round(w / 2)), Math.max(1, Math.round(d / 2)));
+        const matParams = {
+            color: options.noStuds ? colorHex : '#ffffff',
+            map: tex,
+            roughness: options.neon ? 0.2 : 0.48,
+            transparent: options.transparent || false,
+            opacity: options.opacity || 1.0
+        };
+        if (options.neon) {
+            matParams.emissive = new THREE.Color(colorHex);
+            matParams.emissiveIntensity = 0.55;
+        }
+        const mesh = new THREE.Mesh(new THREE.BoxGeometry(w, h, d), new THREE.MeshStandardMaterial(matParams));
+        mesh.position.set(x, y, z);
+        mesh.castShadow = true;
+        mesh.receiveShadow = true;
+        worldGroup.add(mesh);
+
+        const collider = {
+            mesh,
+            w, h, d,
+            type: options.type || 'solid',
+            stage: options.stage || 0,
+            vx: 0, vy: 0, vz: 0
+        };
+        solidColliders.push(collider);
+        return collider;
+    }
+
+    // Build the 8-Stage Obby Tower Course
+    function buildObbyCourse() {
+        clearWorldObjects();
+        checkpoints = [new THREE.Vector3(0, 1, 14)];
+
+        // Spawn Lobby Pad (Stage 1)
+        createPart(16, 1, 16, 0, 0.5, 14, '#a3a2a5', { type: 'checkpoint', stage: 1 });
+        // Welcome Archway
+        createPart(1.5, 9, 1.5, -6.5, 5, 7, '#0d69ac');
+        createPart(1.5, 9, 1.5, 6.5, 5, 7, '#0d69ac');
+        createPart(15, 1.8, 2, 0, 9.8, 7, '#f5cd30');
+
+        // STAGE 1 -> 2: Classic Floating Stepping Stones
+        const stepColors = ['#c4281c', '#f5cd30', '#0d69ac', '#4b974b', '#da8541'];
+        for (let i = 0; i < 5; i++) {
+            createPart(4.5, 1.2, 4.5, (i % 2 === 0 ? -2.2 : 2.2), 2 + i * 1.1, 0 - i * 6.5, stepColors[i]);
+        }
+
+        // Checkpoint 2
+        createPart(12, 1.2, 12, 0, 7.5, -34, '#38bdf8', { type: 'checkpoint', stage: 2, neon: true });
+        checkpoints.push(new THREE.Vector3(0, 8.5, -34));
+
+        // STAGE 2 -> 3: Lava Kill-Brick Jumps
+        createPart(10, 1, 26, 0, 7.2, -54, '#334155');
+        for (let i = 0; i < 4; i++) {
+            createPart(9.8, 0.6, 1.6, 0, 8.0, -44 - i * 6.2, '#ff2a00', { type: 'lava', neon: true, noStuds: true });
+        }
+
+        // Checkpoint 3
+        createPart(12, 1.2, 12, 0, 8.2, -74, '#38bdf8', { type: 'checkpoint', stage: 3, neon: true });
+        checkpoints.push(new THREE.Vector3(0, 9.2, -74));
+
+        // STAGE 3 -> 4: Moving Elevator & Shuttle Platforms
+        const mov1 = createPart(6, 1.2, 6, -5, 9.5, -87, '#a855f7');
+        movingPlatforms.push({ collider: mov1, origin: mov1.mesh.position.clone(), axis: 'x', range: 7, speed: 2.0, offset: 0 });
+
+        const mov2 = createPart(6, 1.2, 6, 5, 11.5, -98, '#ec4899');
+        movingPlatforms.push({ collider: mov2, origin: mov2.mesh.position.clone(), axis: 'x', range: 7, speed: 2.4, offset: Math.PI });
+
+        const mov3 = createPart(6, 1.2, 6, 0, 14.5, -109, '#f59e0b');
+        movingPlatforms.push({ collider: mov3, origin: mov3.mesh.position.clone(), axis: 'y', range: 3.5, speed: 2.2, offset: 0 });
+
+        // Checkpoint 4
+        createPart(12, 1.2, 12, 0, 17.5, -121, '#38bdf8', { type: 'checkpoint', stage: 4, neon: true });
+        checkpoints.push(new THREE.Vector3(0, 18.5, -121));
+
+        // STAGE 4 -> 5: Spinning Lava Sweeper Bridge
+        createPart(8, 1.2, 26, 0, 17.5, -141, '#e2e8f0');
+        for (let s = 0; s < 2; s++) {
+            const zPos = -134 - s * 13;
+            const hub = new THREE.Mesh(new THREE.CylinderGeometry(0.9, 0.9, 2.2, 16), new THREE.MeshStandardMaterial({ color: '#1e293b' }));
+            hub.position.set(0, 19.0, zPos);
+            worldGroup.add(hub);
+
+            const sweeperCol = createPart(13, 0.9, 0.9, 0, 19.1, zPos, '#ff1e00', { type: 'lava', neon: true, noStuds: true });
+            spinningSweepers.push({ collider: sweeperCol, speed: s === 0 ? 1.9 : -2.3, angle: s * 1.2 });
+        }
+
+        // Checkpoint 5
+        createPart(12, 1.2, 12, 0, 18.0, -161, '#38bdf8', { type: 'checkpoint', stage: 5, neon: true });
+        checkpoints.push(new THREE.Vector3(0, 19.0, -161));
+
+        // STAGE 5 -> 6: Spiral Staircase Ascent
+        for (let i = 0; i < 10; i++) {
+            const ang = i * 0.52;
+            const rad = 8.5;
+            const sx = Math.cos(ang) * rad;
+            const sz = -175 + Math.sin(ang) * rad;
+            const sy = 19.2 + i * 1.5;
+            createPart(4.8, 1.1, 4.8, sx, sy, sz, i % 2 === 0 ? '#10b981' : '#f5cd30');
+        }
+
+        // Checkpoint 6
+        createPart(12, 1.2, 12, 0, 34.5, -191, '#38bdf8', { type: 'checkpoint', stage: 6, neon: true });
+        checkpoints.push(new THREE.Vector3(0, 35.5, -191));
+
+        // STAGE 6 -> 7: Tightrope Beams
+        createPart(1.6, 1.2, 14, -2.5, 35.0, -205, '#f97316');
+        createPart(1.6, 1.2, 14, 2.5, 36.2, -219, '#eab308');
+
+        // Checkpoint 7
+        createPart(12, 1.2, 12, 0, 36.8, -233, '#38bdf8', { type: 'checkpoint', stage: 7, neon: true });
+        checkpoints.push(new THREE.Vector3(0, 37.8, -233));
+
+        // STAGE 7 -> 8: Final Sky-High Rainbow Stairs to Winner's Pedestal
+        const rainbow = ['#ef4444', '#f97316', '#eab308', '#22c55e', '#3b82f6', '#a855f7'];
+        for (let i = 0; i < 6; i++) {
+            createPart(6, 1.2, 4.2, 0, 38.2 + i * 1.7, -244 - i * 5.2, rainbow[i]);
+        }
+
+        // STAGE 8: WINNER'S GOLDEN PEDESTAL!
+        createPart(18, 1.5, 18, 0, 48.5, -281, '#fbbf24', { type: 'win', stage: 8, neon: true });
+        // Golden Trophy Pillars
+        createPart(2, 10, 2, -7, 54, -288, '#f59e0b');
+        createPart(2, 10, 2, 7, 54, -288, '#f59e0b');
+        createPart(16, 2, 2, 0, 59.5, -288, '#fef08a', { neon: true });
+    }
+
+    // Build Sandbox Builder Starter Arena
+    function buildSandboxWorld() {
+        clearWorldObjects();
+        checkpoints = [new THREE.Vector3(0, 1, 12)];
+
+        // Spawn Pad
+        createPart(14, 0.8, 14, 0, 0.4, 12, '#a3a2a5');
+
+        // Pre-built starter mini house & ramp so the world feels alive immediately
+        const starterBricks = [
+            { w: 2, h: 2, d: 2, x: -8, y: 1, z: -8, c: '#c4281c' },
+            { w: 2, h: 2, d: 2, x: -6, y: 1, z: -8, c: '#c4281c' },
+            { w: 2, h: 2, d: 2, x: -4, y: 1, z: -8, c: '#c4281c' },
+            { w: 2, h: 2, d: 2, x: -8, y: 3, z: -8, c: '#f5cd30' },
+            { w: 2, h: 2, d: 2, x: -4, y: 3, z: -8, c: '#f5cd30' },
+            { w: 6, h: 1, d: 4, x: -6, y: 4.5, z: -8, c: '#0d69ac' },
+            { w: 4, h: 1, d: 4, x: 8, y: 0.5, z: -6, c: '#da8541' },
+            { w: 4, h: 2, d: 4, x: 8, y: 1.0, z: -10, c: '#da8541' },
+            { w: 4, h: 3, d: 4, x: 8, y: 1.5, z: -14, c: '#da8541' }
+        ];
+        starterBricks.forEach(b => {
+            const col = createPart(b.w, b.h, b.d, b.x, b.y, b.z, b.c);
+            col.isSandboxBlock = true;
+            col.colorHex = b.c;
+            sandboxBlocks.push(col);
+        });
+    }
+
+    function clearWorldObjects() {
+        while (worldGroup.children.length > 0) {
+            worldGroup.remove(worldGroup.children[0]);
+        }
+        solidColliders = [];
+        movingPlatforms = [];
+        spinningSweepers = [];
+        sandboxBlocks = [];
+    }
+
+    // ----------------------------------------------------------------------------
+    // 6. GAME STATE, PLAYER PHYSICS & AI SIMULATED PLAYERS
+    // ----------------------------------------------------------------------------
+    const gameState = {
+        mode: 'obby', // 'obby' | 'sandbox'
+        currentStage: 1,
+        maxStage: 8,
+        wins: 0,
+        blocksPlaced: 0,
+        shiftLock: false,
+        sandboxTool: 'place', // 'place' | 'delete' | 'paint'
+        selectedColor: '#c4281c',
+        isDead: false
+    };
+
+    // Player entity & physics state
+    const playerAvatar = new R6Character({
+        name: 'Guest_1337',
+        skinColor: '#f5cd30',
+        shirtColor: '#0d69ac',
+        pantsColor: '#4b974b',
+        hatType: 'none'
+    });
+    scene.add(playerAvatar.root);
+
+    const playerPhys = {
+        pos: new THREE.Vector3(0, 1.5, 14),
+        vel: new THREE.Vector3(0, 0, 0),
+        yaw: Math.PI, // Facing -Z (towards obby)
+        isGrounded: false,
+        coyoteTimer: 0,
+        jumpBuffer: 0,
+        radius: 0.85,
+        height: 5.0
+    };
+
+    // Simulated AI Roblox Players for Leaderboard & Lively World
+    const aiPlayers = [
+        {
+            char: new R6Character({ name: 'Builderman', skinColor: '#f5cd30', shirtColor: '#f97316', pantsColor: '#1e293b', hatType: 'cap', isAI: true }),
+            stage: 5,
+            blocks: 42,
+            target: new THREE.Vector3(6, 0, 12),
+            timer: 0
+        },
+        {
+            char: new R6Character({ name: 'NoobMaster99', skinColor: '#f5cd30', shirtColor: '#0284c7', pantsColor: '#65a30d', hatType: 'none', isAI: true }),
+            stage: 3,
+            blocks: 19,
+            target: new THREE.Vector3(-6, 0, 15),
+            timer: 1.5
+        },
+        {
+            char: new R6Character({ name: 'Telamon_OG', skinColor: '#eab308', shirtColor: '#dc2626', pantsColor: '#1f2937', hatType: 'crown', isAI: true }),
+            stage: 7,
+            blocks: 64,
+            target: new THREE.Vector3(4, 0, 18),
+            timer: 2.8
+        }
+    ];
+    aiPlayers.forEach(ai => {
+        ai.char.root.position.copy(ai.target);
+        scene.add(ai.char.root);
+    });
+
+    // Classic Brick-Break Explosion Effect on Death/Reset
+    const debrisParticles = [];
+    function spawnBrickExplosion(origin, colors) {
+        for (let i = 0; i < 16; i++) {
+            const col = colors[i % colors.length];
+            const piece = new THREE.Mesh(
+                new THREE.BoxGeometry(0.65, 0.65, 0.65),
+                new THREE.MeshStandardMaterial({ color: col })
+            );
+            piece.position.copy(origin).add(new THREE.Vector3((Math.random() - 0.5) * 1.5, 1 + Math.random() * 3, (Math.random() - 0.5) * 1.5));
+            scene.add(piece);
+            debrisParticles.push({
+                mesh: piece,
+                vel: new THREE.Vector3((Math.random() - 0.5) * 14, 6 + Math.random() * 10, (Math.random() - 0.5) * 14),
+                rot: new THREE.Vector3(Math.random() * 8, Math.random() * 8, Math.random() * 8),
+                life: 1.1
+            });
+        }
+    }
+
+    function killAndRespawnPlayer(reason = 'Oof!') {
+        if (gameState.isDead) return;
+        gameState.isDead = true;
+        sfx.playOof();
+
+        spawnBrickExplosion(playerPhys.pos, [
+            playerAvatar.skinColor,
+            playerAvatar.shirtColor,
+            playerAvatar.pantsColor
+        ]);
+        playerAvatar.root.visible = false;
+
+        setTimeout(() => {
+            const cp = checkpoints[Math.min(gameState.currentStage - 1, checkpoints.length - 1)] || new THREE.Vector3(0, 1.5, 14);
+            playerPhys.pos.copy(cp).add(new THREE.Vector3(0, 1.5, 0));
+            playerPhys.vel.set(0, 0, 0);
+            playerAvatar.root.visible = true;
+            gameState.isDead = false;
+        }, 650);
+    }
+
+    // ----------------------------------------------------------------------------
+    // 7. SANDBOX BUILDER GHOST PREVIEW & RAYCASTING
+    // ----------------------------------------------------------------------------
+    const raycaster = new THREE.Raycaster();
+    const mouseNDC = new THREE.Vector2();
+    const ghostMat = new THREE.MeshBasicMaterial({
+        color: '#38bdf8',
+        transparent: true,
+        opacity: 0.48,
+        wireframe: false
+    });
+    const ghostBox = new THREE.Mesh(new THREE.BoxGeometry(2, 2, 2), ghostMat);
+    ghostBox.visible = false;
+    scene.add(ghostBox);
+
+    function getSelectedBlockDimensions() {
+        const val = document.getElementById('block-size-select').value;
+        const [w, h, d] = val.split(',').map(Number);
+        return { w, h, d };
+    }
+
+    function updateSandboxGhost(clientX, clientY) {
+        if (gameState.mode !== 'sandbox') {
+            ghostBox.visible = false;
+            return null;
+        }
+        mouseNDC.x = (clientX / window.innerWidth) * 2 - 1;
+        mouseNDC.y = -(clientY / window.innerHeight) * 2 + 1;
+        raycaster.setFromCamera(mouseNDC, camera);
+
+        const targets = [baseplate, ...sandboxBlocks.map(b => b.mesh)];
+        const hits = raycaster.intersectObjects(targets, false);
+
+        if (hits.length === 0) {
+            ghostBox.visible = false;
+            return null;
+        }
+
+        const hit = hits[0];
+        const { w, h, d } = getSelectedBlockDimensions();
+
+        if (gameState.sandboxTool === 'place') {
+            ghostBox.geometry.dispose();
+            ghostBox.geometry = new THREE.BoxGeometry(w, h, d);
+            ghostMat.color.set(gameState.selectedColor);
+
+            // Snap to 1-unit stud grid
+            const normal = hit.face.normal;
+            const pos = hit.point.clone().addScaledVector(normal, 0.05);
+            const snapX = Math.round(pos.x);
+            const snapZ = Math.round(pos.z);
+            let snapY = Math.max(h / 2, Math.round(hit.point.y + (normal.y > 0.5 ? h / 2 : (normal.y < -0.5 ? -h / 2 : 0))));
+            if (hit.object === baseplate) snapY = h / 2;
+
+            ghostBox.position.set(snapX, snapY, snapZ);
+            ghostBox.visible = true;
+            return { action: 'place', pos: ghostBox.position.clone(), w, h, d };
+        } else {
+            // Delete or Paint highlights existing sandbox block
+            const blockCol = sandboxBlocks.find(b => b.mesh === hit.object);
+            if (blockCol) {
+                ghostBox.geometry.dispose();
+                ghostBox.geometry = new THREE.BoxGeometry(blockCol.w + 0.15, blockCol.h + 0.15, blockCol.d + 0.15);
+                ghostMat.color.set(gameState.sandboxTool === 'delete' ? '#ff2a00' : gameState.selectedColor);
+                ghostBox.position.copy(blockCol.mesh.position);
+                ghostBox.visible = true;
+                return { action: gameState.sandboxTool, blockCol };
+            } else {
+                ghostBox.visible = false;
+                return null;
+            }
+        }
+    }
+
+    function handleSandboxClick(clientX, clientY) {
+        if (gameState.mode !== 'sandbox') return;
+        const target = updateSandboxGhost(clientX, clientY);
+        if (!target) return;
+
+        if (target.action === 'place') {
+            const col = createPart(target.w, target.h, target.d, target.pos.x, target.pos.y, target.pos.z, gameState.selectedColor);
+            col.isSandboxBlock = true;
+            col.colorHex = gameState.selectedColor;
+            sandboxBlocks.push(col);
+            gameState.blocksPlaced++;
+            sfx.playClick(520);
+            updateLeaderboardUI();
+        } else if (target.action === 'delete' && target.blockCol) {
+            worldGroup.remove(target.blockCol.mesh);
+            solidColliders = solidColliders.filter(c => c !== target.blockCol);
+            sandboxBlocks = sandboxBlocks.filter(b => b !== target.blockCol);
+            sfx.playClick(220);
+        } else if (target.action === 'paint' && target.blockCol) {
+            const b = target.blockCol;
+            b.colorHex = gameState.selectedColor;
+            b.mesh.material.map = createStudTexture(gameState.selectedColor, Math.max(1, Math.round(b.w / 2)), Math.max(1, Math.round(b.d / 2)));
+            b.mesh.material.needsUpdate = true;
+            sfx.playClick(640);
+        }
+    }
+
+    // ----------------------------------------------------------------------------
+    // 8. CAMERA ORBIT, ZOOM (1ST & 3RD PERSON) & INPUT CONTROLS
+    // ----------------------------------------------------------------------------
+    const camState = {
+        yaw: 0,          // Horizontal angle around player
+        pitch: 0.34,     // Vertical angle
+        distance: 14,    // 0.5 = First person, 14 = Classic 3rd person
+        isRightDragging: false,
+        prevMouseX: 0,
+        prevMouseY: 0,
+        pointerDownPos: { x: 0, y: 0 }
+    };
+
+    const keys = {};
+    const joystickInput = { x: 0, y: 0 };
+
+    window.addEventListener('keydown', (e) => {
+        if (document.activeElement === document.getElementById('chat-input') ||
+            document.activeElement === document.getElementById('avatar-name-input')) {
+            return;
+        }
+        keys[e.code] = true;
+
+        if (e.code === 'Space') {
+            playerPhys.jumpBuffer = 0.15;
+            e.preventDefault();
+        } else if (e.code === 'KeyR') {
+            killAndRespawnPlayer('Reset');
+        } else if (e.code === 'ShiftLeft' || e.code === 'ShiftRight') {
+            toggleShiftLock();
+        } else if (e.key === '/') {
+            e.preventDefault();
+            const chatInput = document.getElementById('chat-input');
+            document.getElementById('chat-container').classList.remove('hidden');
+            chatInput.focus();
+        }
+    });
+
+    window.addEventListener('keyup', (e) => {
+        keys[e.code] = false;
+    });
+
+    // Mouse Orbit & Sandbox Interaction
+    canvas.addEventListener('contextmenu', e => e.preventDefault());
+
+    canvas.addEventListener('mousedown', (e) => {
+        sfx.init();
+        camState.pointerDownPos = { x: e.clientX, y: e.clientY };
+        if (e.button === 2 || gameState.shiftLock) {
+            camState.isRightDragging = true;
+            camState.prevMouseX = e.clientX;
+            camState.prevMouseY = e.clientY;
+        }
+    });
+
+    window.addEventListener('mousemove', (e) => {
+        if (gameState.mode === 'sandbox') {
+            updateSandboxGhost(e.clientX, e.clientY);
+        }
+
+        if (camState.isRightDragging || (gameState.shiftLock && document.pointerLockElement === canvas)) {
+            const dx = document.pointerLockElement === canvas ? e.movementX : (e.clientX - camState.prevMouseX);
+            const dy = document.pointerLockElement === canvas ? e.movementY : (e.clientY - camState.prevMouseY);
+            camState.yaw -= dx * 0.0065;
+            camState.pitch = THREE.MathUtils.clamp(camState.pitch + dy * 0.0055, -0.35, 1.35);
+            camState.prevMouseX = e.clientX;
+            camState.prevMouseY = e.clientY;
+        }
+    });
+
+    window.addEventListener('mouseup', (e) => {
+        camState.isRightDragging = false;
+        // Left click in sandbox mode (if not dragging camera)
+        if (e.button === 0 && gameState.mode === 'sandbox') {
+            const dist = Math.hypot(e.clientX - camState.pointerDownPos.x, e.clientY - camState.pointerDownPos.y);
+            if (dist < 6) {
+                handleSandboxClick(e.clientX, e.clientY);
+            }
+        }
+    });
+
+    // Scroll Zoom (Supports zooming all the way into First-Person!)
+    canvas.addEventListener('wheel', (e) => {
+        camState.distance = THREE.MathUtils.clamp(camState.distance + e.deltaY * 0.012, 0.5, 36);
+    }, { passive: true });
+
+    // Touch Camera Drag on Canvas (Right half of screen)
+    let touchCamId = null;
+    let prevTouchX = 0, prevTouchY = 0;
+    canvas.addEventListener('touchstart', (e) => {
+        sfx.init();
+        for (let t of e.changedTouches) {
+            if (t.clientX > window.innerWidth * 0.35 && touchCamId === null) {
+                touchCamId = t.identifier;
+                prevTouchX = t.clientX;
+                prevTouchY = t.clientY;
+                if (gameState.mode === 'sandbox') {
+                    handleSandboxClick(t.clientX, t.clientY);
+                }
+            }
+        }
+    }, { passive: true });
+
+    canvas.addEventListener('touchmove', (e) => {
+        for (let t of e.changedTouches) {
+            if (t.identifier === touchCamId) {
+                const dx = t.clientX - prevTouchX;
+                const dy = t.clientY - prevTouchY;
+                camState.yaw -= dx * 0.008;
+                camState.pitch = THREE.MathUtils.clamp(camState.pitch + dy * 0.007, -0.35, 1.35);
+                prevTouchX = t.clientX;
+                prevTouchY = t.clientY;
+            }
+        }
+    }, { passive: true });
+
+    canvas.addEventListener('touchend', (e) => {
+        for (let t of e.changedTouches) {
+            if (t.identifier === touchCamId) touchCamId = null;
+        }
+    });
+
+    // Mobile Virtual Joystick Logic
+    const joyZone = document.getElementById('joystick-zone');
+    const joyKnob = document.getElementById('joystick-knob');
+    let joyTouchId = null;
+
+    joyZone.addEventListener('touchstart', (e) => {
+        e.stopPropagation();
+        const t = e.changedTouches[0];
+        joyTouchId = t.identifier;
+        updateJoystick(t.clientX, t.clientY);
+    });
+    joyZone.addEventListener('touchmove', (e) => {
+        e.stopPropagation();
+        for (let t of e.changedTouches) {
+            if (t.identifier === joyTouchId) updateJoystick(t.clientX, t.clientY);
+        }
+    });
+    joyZone.addEventListener('touchend', (e) => {
+        for (let t of e.changedTouches) {
+            if (t.identifier === joyTouchId) {
+                joyTouchId = null;
+                joystickInput.x = 0;
+                joystickInput.y = 0;
+                joyKnob.style.transform = 'translate(0px, 0px)';
+            }
+        }
+    });
+
+    function updateJoystick(cx, cy) {
+        const rect = joyZone.getBoundingClientRect();
+        const centerX = rect.left + rect.width / 2;
+        const centerY = rect.top + rect.height / 2;
+        const maxR = rect.width * 0.36;
+        let dx = cx - centerX;
+        let dy = cy - centerY;
+        const dist = Math.hypot(dx, dy);
+        if (dist > maxR) {
+            dx = (dx / dist) * maxR;
+            dy = (dy / dist) * maxR;
+        }
+        joyKnob.style.transform = `translate(${dx}px, ${dy}px)`;
+        joystickInput.x = dx / maxR;
+        joystickInput.y = dy / maxR;
+    }
+
+    document.getElementById('mobile-jump-btn').addEventListener('touchstart', (e) => {
+        e.preventDefault();
+        sfx.init();
+        playerPhys.jumpBuffer = 0.15;
+    });
+
+    function toggleShiftLock() {
+        gameState.shiftLock = !gameState.shiftLock;
+        const btn = document.getElementById('btn-shiftlock');
+        const cross = document.getElementById('shift-crosshair');
+        if (gameState.shiftLock) {
+            btn.classList.add('shift-lock-active');
+            cross.classList.remove('hidden');
+            if (canvas.requestPointerLock) {
+                try { canvas.requestPointerLock(); } catch (err) {}
+            }
+        } else {
+            btn.classList.remove('shift-lock-active');
+            cross.classList.add('hidden');
+            if (document.exitPointerLock) {
+                try { document.exitPointerLock(); } catch (err) {}
+            }
+        }
+    }
+
+    // ----------------------------------------------------------------------------
+    // 9. PHYSICS & AABB COLLISION RESOLUTION
+    // ----------------------------------------------------------------------------
+    function updatePhysics(dt) {
+        if (gameState.isDead) return;
+
+        // Keyboard Camera Orbit (Left/Right Arrows when not using WASD)
+        if (keys['KeyQ']) camState.yaw += dt * 2.2;
+        if (keys['KeyE']) camState.yaw -= dt * 2.2;
+
+        // Movement Input Vector
+        let forward = 0;
+        let right = 0;
+        if (keys['KeyW'] || keys['ArrowUp']) forward += 1;
+        if (keys['KeyS'] || keys['ArrowDown']) forward -= 1;
+        if (keys['KeyD'] || keys['ArrowRight']) right += 1;
+        if (keys['KeyA'] || keys['ArrowLeft']) right -= 1;
+
+        if (Math.abs(joystickInput.x) > 0.1 || Math.abs(joystickInput.y) > 0.1) {
+            right += joystickInput.x;
+            forward -= joystickInput.y;
+        }
+
+        const inputLen = Math.hypot(forward, right);
+        if (inputLen > 1) {
+            forward /= inputLen;
+            right /= inputLen;
+        }
+
+        // Camera forward & right vectors projected onto XZ plane
+        const camForward = new THREE.Vector3(-Math.sin(camState.yaw), 0, -Math.cos(camState.yaw));
+        const camRight = new THREE.Vector3(Math.cos(camState.yaw), 0, -Math.sin(camState.yaw));
+
+        const moveDir = new THREE.Vector3()
+            .addScaledVector(camForward, forward)
+            .addScaledVector(camRight, right);
+
+        const moveSpeed = 16.5;
+        playerPhys.vel.x = moveDir.x * moveSpeed;
+        playerPhys.vel.z = moveDir.z * moveSpeed;
+
+        // Rotate character towards movement or Shift-Lock camera direction
+        if (gameState.shiftLock) {
+            playerPhys.yaw = camState.yaw + Math.PI;
+        } else if (moveDir.lengthSq() > 0.01) {
+            const targetYaw = Math.atan2(moveDir.x, moveDir.z);
+            // Smooth angular lerp
+            let diff = targetYaw - playerPhys.yaw;
+            while (diff < -Math.PI) diff += Math.PI * 2;
+            while (diff > Math.PI) diff -= Math.PI * 2;
+            playerPhys.yaw += diff * Math.min(1, dt * 15);
+        }
+
+        // Gravity & Jump (with Coyote Time & Jump Buffer for crisp platforming)
+        if (playerPhys.isGrounded) {
+            playerPhys.coyoteTimer = 0.12;
+        } else {
+            playerPhys.coyoteTimer -= dt;
+        }
+        if (playerPhys.jumpBuffer > 0) playerPhys.jumpBuffer -= dt;
+
+        if (playerPhys.jumpBuffer > 0 && playerPhys.coyoteTimer > 0) {
+            playerPhys.vel.y = 22.5;
+            playerPhys.isGrounded = false;
+            playerPhys.coyoteTimer = 0;
+            playerPhys.jumpBuffer = 0;
+            sfx.playJump();
+        }
+
+        playerPhys.vel.y -= 56.0 * dt; // Crisp Roblox gravity
+
+        // Integrate Position & Resolve Collisions Axis by Axis
+        playerPhys.isGrounded = false;
+        const r = playerPhys.radius;
+        const h = playerPhys.height;
+
+        // X Axis
+        playerPhys.pos.x += playerPhys.vel.x * dt;
+        resolveAxisCollisions('x', r, h);
+
+        // Z Axis
+        playerPhys.pos.z += playerPhys.vel.z * dt;
+        resolveAxisCollisions('z', r, h);
+
+        // Y Axis
+        playerPhys.pos.y += playerPhys.vel.y * dt;
+        resolveAxisCollisions('y', r, h);
+
+        // Baseplate Floor Check (Y = 0)
+        if (Math.abs(playerPhys.pos.x) <= 90 && Math.abs(playerPhys.pos.z) <= 90) {
+            if (playerPhys.pos.y < 0) {
+                playerPhys.pos.y = 0;
+                playerPhys.vel.y = 0;
+                playerPhys.isGrounded = true;
+            }
+        } else if (playerPhys.pos.y < -25) {
+            // Fell off the baseplate into the void!
+            killAndRespawnPlayer('Fell into the void');
+        }
+
+        // Footstep sound when walking on ground
+        const horizSpeed = Math.hypot(playerPhys.vel.x, playerPhys.vel.z);
+        if (playerPhys.isGrounded && horizSpeed > 1.5) {
+            sfx.playFootstep();
+        }
+
+        // Update Character Mesh Transform & Limb Animation
+        playerAvatar.root.position.copy(playerPhys.pos);
+        playerAvatar.root.rotation.y = playerPhys.yaw;
+        playerAvatar.animateLimbs(dt, horizSpeed, playerPhys.isGrounded, performance.now() * 0.001);
+    }
+
+    function resolveAxisCollisions(axis, r, h) {
+        for (let i = 0; i < solidColliders.length; i++) {
+            const col = solidColliders[i];
+            const pos = col.mesh.position;
+            const hw = col.w * 0.5;
+            const hh = col.h * 0.5;
+            const hd = col.d * 0.5;
+
+            const minX = pos.x - hw, maxX = pos.x + hw;
+            const minY = pos.y - hh, maxY = pos.y + hh;
+            const minZ = pos.z - hd, maxZ = pos.z + hd;
+
+            const pMinX = playerPhys.pos.x - r, pMaxX = playerPhys.pos.x + r;
+            const pMinY = playerPhys.pos.y, pMaxY = playerPhys.pos.y + h;
+            const pMinZ = playerPhys.pos.z - r, pMaxZ = playerPhys.pos.z + r;
+
+            if (pMaxX > minX && pMinX < maxX &&
+                pMaxY > minY && pMinY < maxY &&
+                pMaxZ > minZ && pMinZ < maxZ) {
+
+                // Check special brick triggers
+                if (col.type === 'lava') {
+                    killAndRespawnPlayer('Touched Lava!');
+                    return;
+                }
+                if (col.type === 'checkpoint' && col.stage > gameState.currentStage) {
+                    gameState.currentStage = col.stage;
+                    sfx.playCheckpoint(false);
+                    showToast(`🚩 Checkpoint Reached! Stage ${gameState.currentStage} / ${gameState.maxStage}`);
+                    updateHudModeTitle();
+                    updateLeaderboardUI();
+                }
+                if (col.type === 'win' && gameState.currentStage < 8) {
+                    gameState.currentStage = 8;
+                    gameState.wins++;
+                    sfx.playCheckpoint(true);
+                    showToast('🏆 CONGRATULATIONS! You Beat the Obby Tower!');
+                    addChatMessage('System', `${playerAvatar.name} reached the Winner's Pedestal!`, '#fbbf24');
+                    updateHudModeTitle();
+                    updateLeaderboardUI();
+                }
+
+                // Resolve overlap
+                if (axis === 'x') {
+                    if (playerPhys.vel.x > 0) playerPhys.pos.x = minX - r;
+                    else if (playerPhys.vel.x < 0) playerPhys.pos.x = maxX + r;
+                } else if (axis === 'z') {
+                    if (playerPhys.vel.z > 0) playerPhys.pos.z = minZ - r;
+                    else if (playerPhys.vel.z < 0) playerPhys.pos.z = maxZ + r;
+                } else if (axis === 'y') {
+                    if (playerPhys.vel.y <= 0) {
+                        playerPhys.pos.y = maxY;
+                        playerPhys.vel.y = 0;
+                        playerPhys.isGrounded = true;
+                        // Carry player along moving platforms!
+                        if (col.vx) playerPhys.pos.x += col.vx;
+                        if (col.vy) playerPhys.pos.y += col.vy;
+                        if (col.vz) playerPhys.pos.z += col.vz;
+                    } else if (playerPhys.vel.y > 0) {
+                        playerPhys.pos.y = minY - h;
+                        playerPhys.vel.y = 0;
+                    }
+                }
+            }
+        }
+    }
+
+    // ----------------------------------------------------------------------------
+    // 10. UI LOGIC: MODALS, CHAT, LEADERBOARD, AVATAR CUSTOMIZER & MODE SWITCHER
+    // ----------------------------------------------------------------------------
+    const classicBrickColors = [
+        { name: 'Bright Red', hex: '#c4281c' },
+        { name: 'Bright Blue', hex: '#0d69ac' },
+        { name: 'Bright Yellow', hex: '#f5cd30' },
+        { name: 'Bright Green', hex: '#4b974b' },
+        { name: 'Neon Orange', hex: '#da8541' },
+        { name: 'Royal Purple', hex: '#6b327c' },
+        { name: 'Hot Pink', hex: '#ff66cc' },
+        { name: 'Cyan', hex: '#00b0ff' },
+        { name: 'Institutional White', hex: '#f8f8f8' },
+        { name: 'Medium Stone Grey', hex: '#a3a2a5' },
+        { name: 'Really Black', hex: '#1b2a35' },
+        { name: 'Reddish Brown', hex: '#694028' }
+    ];
+
+    const skinTones = ['#f5cd30', '#eab892', '#cc8e69', '#8d5524', '#a3a2a5', '#90ee90'];
+
+    function initPaletteUI() {
+        // Sandbox brick color swatches
+        const palContainer = document.getElementById('brick-color-palette');
+        classicBrickColors.forEach((c, idx) => {
+            const btn = document.createElement('button');
+            btn.title = c.name;
+            btn.className = `w-6 h-6 rounded-md border-2 transition transform hover:scale-110 ${idx === 0 ? 'border-white scale-110' : 'border-black/40'}`;
+            btn.style.backgroundColor = c.hex;
+            btn.onclick = () => {
+                gameState.selectedColor = c.hex;
+                Array.from(palContainer.children).forEach(el => el.classList.remove('border-white', 'scale-110'));
+                btn.classList.add('border-white', 'scale-110');
+                sfx.playClick(580);
+            };
+            palContainer.appendChild(btn);
+        });
+
+        // Avatar Skin, Shirt, Pants swatches
+        const buildAvatarSwatches = (containerId, colors, key) => {
+            const wrap = document.getElementById(containerId);
+            colors.forEach(hex => {
+                const b = document.createElement('button');
+                b.className = 'w-7 h-7 rounded-lg border-2 border-white/25 hover:scale-110 transition';
+                b.style.backgroundColor = hex;
+                b.onclick = () => {
+                    playerAvatar.updateAppearance({ [key]: hex });
+                    sfx.playClick(500);
+                };
+                wrap.appendChild(b);
+            });
+        };
+
+        buildAvatarSwatches('skin-swatches', skinTones, 'skinColor');
+        buildAvatarSwatches('shirt-swatches', classicBrickColors.map(c => c.hex), 'shirtColor');
+        buildAvatarSwatches('pants-swatches', classicBrickColors.map(c => c.hex), 'pantsColor');
+
+        // Hat options
+        document.querySelectorAll('.hat-opt').forEach(btn => {
+            btn.onclick = () => {
+                document.querySelectorAll('.hat-opt').forEach(el => {
+                    el.classList.remove('border-sky-400', 'bg-sky-500/20');
+                    el.classList.add('border-white/15', 'bg-white/5');
+                });
+                btn.classList.remove('border-white/15', 'bg-white/5');
+                btn.classList.add('border-sky-400', 'bg-sky-500/20');
+                playerAvatar.updateAppearance({ hatType: btn.dataset.hat });
+                sfx.playClick(620);
+            };
+        });
+    }
+
+    function showToast(msg) {
+        const banner = document.getElementById('toast-banner');
+        document.getElementById('toast-text').textContent = msg;
+        banner.classList.remove('opacity-0');
+        clearTimeout(banner._timer);
+        banner._timer = setTimeout(() => {
+            banner.classList.add('opacity-0');
+        }, 2800);
+    }
+
+    function addChatMessage(sender, text, color = '#38bdf8') {
+        const box = document.getElementById('chat-messages');
+        const line = document.createElement('div');
+        line.innerHTML = `<span style="color:${color}" class="font-bold">[${sender}]:</span> <span class="text-gray-100"></span>`;
+        line.querySelector('span:last-child').textContent = text;
+        box.appendChild(line);
+        box.scrollTop = box.scrollHeight;
+    }
+
+    function updateHudModeTitle() {
+        const el = document.getElementById('hud-mode-title');
+        if (gameState.mode === 'obby') {
+            el.textContent = `OBBY TOWER — STAGE ${gameState.currentStage} / ${gameState.maxStage}`;
+            el.className = 'text-sm font-black text-emerald-400';
+        } else {
+            el.textContent = `SANDBOX BUILDER — ${sandboxBlocks.length} BRICKS`;
+            el.className = 'text-sm font-black text-sky-400';
+        }
+    }
+
+    function updateLeaderboardUI() {
+        const list = document.getElementById('leaderboard-list');
+        const header = document.getElementById('lb-stat-header');
+        header.textContent = gameState.mode === 'obby' ? 'Stage' : 'Bricks';
+
+        const entries = [
+            {
+                name: playerAvatar.name + ' (You)',
+                val: gameState.mode === 'obby' ? `${gameState.currentStage}/8` : gameState.blocksPlaced,
+                isYou: true
+            },
+            ...aiPlayers.map(ai => ({
+                name: ai.char.name,
+                val: gameState.mode === 'obby' ? `${ai.stage}/8` : ai.blocks,
+                isYou: false
+            }))
+        ];
+
+        list.innerHTML = entries.map(e => `
+            <div class="px-3 py-1.5 flex justify-between items-center ${e.isYou ? 'bg-sky-500/20 font-bold text-white' : 'text-gray-300'}">
+                <span class="truncate pr-2">${e.name}</span>
+                <span class="font-mono font-bold text-amber-300">${e.val}</span>
+            </div>
+        `).join('');
+    }
+
+    function switchGameMode(newMode) {
+        gameState.mode = newMode;
+        const btnObby = document.getElementById('mode-obby');
+        const btnSand = document.getElementById('mode-sandbox');
+        const toolbar = document.getElementById('sandbox-toolbar');
+
+        if (newMode === 'obby') {
+            btnObby.className = 'px-3 py-1.5 rounded-md text-xs sm:text-sm font-bold bg-emerald-600 text-white shadow transition';
+            btnSand.className = 'px-3 py-1.5 rounded-md text-xs sm:text-sm font-bold text-gray-300 hover:text-white transition';
+            toolbar.classList.add('hidden');
+            ghostBox.visible = false;
+            gameState.currentStage = 1;
+            buildObbyCourse();
+            playerPhys.pos.set(0, 1.5, 14);
+            playerPhys.vel.set(0, 0, 0);
+            showToast('🏔️ Switched to Obby Tower!');
+        } else {
+            btnSand.className = 'px-3 py-1.5 rounded-md text-xs sm:text-sm font-bold bg-sky-600 text-white shadow transition';
+            btnObby.className = 'px-3 py-1.5 rounded-md text-xs sm:text-sm font-bold text-gray-300 hover:text-white transition';
+            toolbar.classList.remove('hidden');
+            buildSandboxWorld();
+            playerPhys.pos.set(0, 1.5, 12);
+            playerPhys.vel.set(0, 0, 0);
+            showToast('🧱 Switched to Sandbox Builder! Click to place bricks.');
+        }
+        updateHudModeTitle();
+        updateLeaderboardUI();
+        sfx.playClick(480);
+    }
+
+    // Wire up UI Buttons
+    document.getElementById('mode-obby').onclick = () => switchGameMode('obby');
+    document.getElementById('mode-sandbox').onclick = () => switchGameMode('sandbox');
+    document.getElementById('btn-shiftlock').onclick = toggleShiftLock;
+    document.getElementById('btn-reset').onclick = () => killAndRespawnPlayer('Reset');
+
+    // Chat Toggle & Submit
+    document.getElementById('btn-chat').onclick = () => {
+        document.getElementById('chat-container').classList.toggle('hidden');
+    };
+    document.getElementById('chat-form').onsubmit = (e) => {
+        e.preventDefault();
+        const input = document.getElementById('chat-input');
+        const msg = input.value.trim();
+        if (msg) {
+            addChatMessage(playerAvatar.name, msg, '#4ade80');
+            input.value = '';
+            // Occasional friendly AI reply
+            if (Math.random() < 0.65) {
+                const bot = aiPlayers[Math.floor(Math.random() * aiPlayers.length)];
+                const replies = ['oof!', 'gg!', 'nice avatar!', 'let’s beat the obby!', 'cool build!'];
+                setTimeout(() => {
+                    addChatMessage(bot.char.name, replies[Math.floor(Math.random() * replies.length)], '#fbbf24');
+                }, 900);
+            }
+        }
+        input.blur();
+    };
+
+    // Leaderboard Toggle
+    document.getElementById('btn-toggle-lb').onclick = () => {
+        document.getElementById('leaderboard-panel').classList.toggle('hidden');
+    };
+
+    // Avatar Modal
+    const avatarModal = document.getElementById('avatar-modal');
+    document.getElementById('btn-avatar').onclick = () => avatarModal.classList.remove('hidden');
+    document.getElementById('close-avatar-modal').onclick = () => avatarModal.classList.add('hidden');
+    document.getElementById('save-avatar-btn').onclick = () => {
+        const newName = document.getElementById('avatar-name-input').value.trim() || 'Guest_1337';
+        playerAvatar.updateAppearance({ name: newName });
+        updateLeaderboardUI();
+        avatarModal.classList.add('hidden');
+        sfx.playCheckpoint(false);
+    };
+
+    // Main Menu Modal
+    const menuModal = document.getElementById('menu-modal');
+    document.getElementById('btn-menu').onclick = () => menuModal.classList.remove('hidden');
+    document.getElementById('close-menu-modal').onclick = () => menuModal.classList.add('hidden');
+    document.getElementById('menu-resume-btn').onclick = () => menuModal.classList.add('hidden');
+    document.getElementById('menu-respawn-btn').onclick = () => {
+        menuModal.classList.add('hidden');
+        killAndRespawnPlayer('Respawn');
+    };
+    document.getElementById('toggle-sound-btn').onclick = (e) => {
+        sfx.enabled = !sfx.enabled;
+        e.target.textContent = sfx.enabled ? 'ON' : 'OFF';
+        e.target.className = sfx.enabled ? 'px-3 py-1 rounded-lg bg-emerald-600 font-bold text-xs' : 'px-3 py-1 rounded-lg bg-rose-700 font-bold text-xs';
+    };
+
+    // Sandbox Tools
+    const setSandboxTool = (tool) => {
+        gameState.sandboxTool = tool;
+        ['tool-place', 'tool-delete', 'tool-paint'].forEach(id => {
+            const btn = document.getElementById(id);
+            btn.className = 'px-3 py-1.5 rounded-lg text-xs font-bold bg-white/10 hover:bg-white/20 text-white transition flex items-center gap-1';
+        });
+        const activeBtn = document.getElementById(`tool-${tool}`);
+        activeBtn.className = 'px-3 py-1.5 rounded-lg text-xs font-bold bg-sky-600 text-white shadow flex items-center gap-1';
+        sfx.playClick(450);
+    };
+    document.getElementById('tool-place').onclick = () => setSandboxTool('place');
+    document.getElementById('tool-delete').onclick = () => setSandboxTool('delete');
+    document.getElementById('tool-paint').onclick = () => setSandboxTool('paint');
+    document.getElementById('btn-clear-blocks').onclick = () => {
+        sandboxBlocks.forEach(b => {
+            worldGroup.remove(b.mesh);
+            solidColliders = solidColliders.filter(c => c !== b);
+        });
+        sandboxBlocks = [];
+        updateHudModeTitle();
+        sfx.playOof();
+    };
+
+    // ----------------------------------------------------------------------------
+    // 11. MAIN ANIMATION LOOP & DYNAMIC OBSTACLE UPDATES
+    // ----------------------------------------------------------------------------
+    let lastTime = performance.now();
+
+    function animate() {
+        requestAnimationFrame(animate);
+
+        const now = performance.now();
+        const dt = Math.min((now - lastTime) * 0.001, 0.05);
+        lastTime = now;
+        const elapsed = now * 0.001;
+
+        // Drift clouds gently across sky
+        cloudsGroup.children.forEach((c, idx) => {
+            c.position.x += dt * (1.2 + (idx % 3) * 0.4);
+            if (c.position.x > 190) c.position.x = -190;
+        });
+
+        // Update Moving Platforms
+        movingPlatforms.forEach(mp => {
+            const prev = mp.collider.mesh.position.clone();
+            const delta = Math.sin(elapsed * mp.speed + mp.offset) * mp.range;
+            mp.collider.mesh.position.copy(mp.origin);
+            mp.collider.mesh.position[mp.axis] += delta;
+
+            mp.collider.vx = mp.collider.mesh.position.x - prev.x;
+            mp.collider.vy = mp.collider.mesh.position.y - prev.y;
+            mp.collider.vz = mp.collider.mesh.position.z - prev.z;
+        });
+
+        // Update Spinning Lava Sweepers
+        spinningSweepers.forEach(sw => {
+            sw.angle += sw.speed * dt;
+            sw.collider.mesh.rotation.y = sw.angle;
+            // Approximate swept AABB bounds for accurate collision
+            const cos = Math.abs(Math.cos(sw.angle));
+            const sin = Math.abs(Math.sin(sw.angle));
+            sw.collider.w = 13 * cos + 0.9 * sin;
+            sw.collider.d = 13 * sin + 0.9 * cos;
+        });
+
+        // Update Simulated AI Players strolling around lobby
+        aiPlayers.forEach((ai, i) => {
+            ai.timer -= dt;
+            if (ai.timer <= 0) {
+                ai.timer = 2.5 + Math.random() * 3;
+                ai.target.set((Math.random() - 0.5) * 18, 0, 8 + Math.random() * 14);
+            }
+            const toTarget = new THREE.Vector3().subVectors(ai.target, ai.char.root.position);
+            toTarget.y = 0;
+            const dist = toTarget.length();
+            if (dist > 0.6) {
+                toTarget.normalize();
+                ai.char.root.position.addScaledVector(toTarget, dt * 6.5);
+                ai.char.root.rotation.y = Math.atan2(toTarget.x, toTarget.z);
+                ai.char.animateLimbs(dt, 6.5, true, elapsed + i);
+            } else {
+                ai.char.animateLimbs(dt, 0, true, elapsed + i);
+            }
+        });
+
+        // Update Brick Explosion Debris
+        for (let i = debrisParticles.length - 1; i >= 0; i--) {
+            const p = debrisParticles[i];
+            p.life -= dt;
+            p.vel.y -= 35 * dt;
+            p.mesh.position.addScaledVector(p.vel, dt);
+            p.mesh.rotation.x += p.rot.x * dt;
+            p.mesh.rotation.y += p.rot.y * dt;
+            if (p.life <= 0) {
+                scene.remove(p.mesh);
+                debrisParticles.splice(i, 1);
+            }
+        }
+
+        // Player Physics
+        updatePhysics(dt);
+
+        // Update Camera Position (3rd-Person Orbit or 1st-Person Zoom)
+        const headTarget = playerPhys.pos.clone().add(new THREE.Vector3(0, 4.4, 0));
+        if (gameState.shiftLock) {
+            // Over-the-shoulder offset
+            const rightVec = new THREE.Vector3(Math.cos(camState.yaw), 0, -Math.sin(camState.yaw));
+            headTarget.addScaledVector(rightVec, 1.8);
+        }
+
+        if (camState.distance <= 1.2) {
+            // First-person view
+            playerAvatar.head.visible = false;
+            if (playerAvatar.hatGroup) playerAvatar.hatGroup.visible = false;
+            camera.position.copy(headTarget);
+            const lookDir = new THREE.Vector3(
+                -Math.sin(camState.yaw) * Math.cos(camState.pitch),
+                -Math.sin(camState.pitch),
+                -Math.cos(camState.yaw) * Math.cos(camState.pitch)
+            );
+            camera.lookAt(headTarget.clone().add(lookDir));
+        } else {
+            playerAvatar.head.visible = true;
+            if (playerAvatar.hatGroup) playerAvatar.hatGroup.visible = true;
+            const offset = new THREE.Vector3(
+                Math.sin(camState.yaw) * Math.cos(camState.pitch) * camState.distance,
+                Math.sin(camState.pitch) * camState.distance,
+                Math.cos(camState.yaw) * Math.cos(camState.pitch) * camState.distance
+            );
+            camera.position.copy(headTarget).add(offset);
+            // Keep camera above ground
+            if (camera.position.y < 0.8) camera.position.y = 0.8;
+            camera.lookAt(headTarget);
+        }
+
+        renderer.render(scene, camera);
+    }
+
+    // Handle Responsive Window Resize
+    window.addEventListener('resize', () => {
+        camera.aspect = window.innerWidth / window.innerHeight;
+        camera.updateProjectionMatrix();
+        renderer.setSize(window.innerWidth, window.innerHeight);
+    });
+
+    // Boot Game on Window Load
+    window.onload = function () {
+        initPaletteUI();
+        buildObbyCourse();
+        updateHudModeTitle();
+        updateLeaderboardUI();
+        animate();
+    };
+    </script>
+</body>
+</html>
